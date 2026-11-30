@@ -89,7 +89,6 @@ export function updateTheme(rawCode: string){
     newTheme = getTheme() // 중복이 아닐때까지 새로고침
   }
   room.theme = newTheme;
-  return room;
 }
 
 function normalizeCode(raw: unknown): string {
@@ -145,7 +144,7 @@ export function createRoom(): { room: Room; player: Player } {
     phaseEndsAt: null,
     votes: votesRecord,
   }
-  
+
   const room: Room = {
     code: generateCode(),
     status: 'waiting',

@@ -133,7 +133,7 @@ export default function WaitPage() {
 
   const refreshTheme = () => {
     if (!socket || !session) return;
-    socket.emit('theme:refresh', { roomCode: session.roomCode, playerId: session.playerId });
+    socket.emit('theme:refresh', { roomCode: session.roomCode});
   };
 
   const sendChat = (event: SyntheticEvent) => {
