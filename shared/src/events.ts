@@ -93,5 +93,5 @@ export interface ClientToServerEvents {
   'vote:submit': (payload: {roomCode: string, voterNickname: string, targetPlayerNickname: string}) => void;
 
   // 주제 리프레쉬
-  'theme:refresh': (payload: {roomCode: string, playerId: number}) => void;
+  'theme:refresh': (payload: {roomCode: string}) => void;
 }

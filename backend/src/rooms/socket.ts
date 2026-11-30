@@ -164,7 +164,12 @@ export function registerRoomSocket(io: AppServer): void {
     });
 
     socket.on('theme:refresh', () => {
-      const room = updateTheme(roomCode);
+      const room = getRoom(roomCode);
+      const player = room.players.find((p) => p.id === playerId);
+      const isHost = player?.isHost === true;
+      if(isHost){
+        updateTheme(roomCode);
+      }
       io.to(roomCode).emit('theme:updateAll', {newTheme: room.theme})
     });
 
