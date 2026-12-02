@@ -1,0 +1,63 @@
+# PR과 develop/main push마다 타입 체크·테스트·빌드를 실행한다.
+name: CI - 타입 체크, 테스트, 빌드 검증
+
+on:
+  pull_request:
+    branches: [develop, main]
+  push:
+    branches: [develop, main]
+
+# 같은 브랜치에서 새 실행이 시작되면 이전 실행은 취소한다.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    name: backend (shared + backend)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: shared 타입 체크
+        run: npm run typecheck -w shared
+      - name: backend 타입 체크
+        run: npm run typecheck -w backend
+      - name: backend 테스트
+        run: npm run test -w backend
+      - name: backend 기동 스모크 테스트
+        run: |
+          npm run start -w backend > server.log 2>&1 &
+          for i in $(seq 1 30); do
+            if curl -fsS http://localhost:8000/health; then
+              echo
+              echo "서버 기동 확인"
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "서버가 30초 안에 응답하지 않음"
+          cat server.log
+          exit 1
+
+  frontend:
+    name: frontend
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: frontend 타입 체크
+        run: npm run typecheck -w frontend
+      - name: frontend 빌드
+        run: npm run build -w frontend
