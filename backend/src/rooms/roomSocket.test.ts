@@ -31,7 +31,7 @@ class FakeSocket {
     this.listeners.get(event)?.((res: any) => { response = res; });
     return response;
   }
-  fire(event: string) { this.listeners.get(event)?.(); }
+  fire(event: string, payload?: unknown) { this.listeners.get(event)?.(payload); }
 }
 
 class FakeIo {
@@ -257,4 +257,24 @@ test('announceStatus: 방 전체에 현재 단계를 알린다', () => {
     event: 'room:statusChanged',
     payload: { status: 'playing' },
   });
+});
+
+test('chat:send: 보낸 사람과 방은 서버가 정하고, 빈 값이나 너무 긴 메시지는 무시한다', () => {
+  const { room, host } = setup(1);
+  const other = setup(1);
+  const { socket } = io.connect(asQuery(room.code, host));
+
+  // 다른 방 코드와 남의 닉네임을 넣어도 무시된다
+  socket.fire('chat:send', { message: ' 안녕 ', sender: '가짜', roomCode: other.room.code });
+  assert.deepEqual(
+    io.eventsOf('chat:receive').map((b) => [b.room, b.payload.sender, b.payload.message]),
+    [[room.code, host.nickname, '안녕']],
+  );
+  assert.deepEqual(room.chat, [{ sender: host.nickname, message: '안녕' }]);
+
+  socket.fire('chat:send'); // payload 없음: 서버가 꺼지지 않아야 한다
+  socket.fire('chat:send', { message: '   ' });
+  socket.fire('chat:send', { message: { evil: true } });
+  socket.fire('chat:send', { message: 'a'.repeat(201) });
+  assert.equal(io.eventsOf('chat:receive').length, 1);
 });
