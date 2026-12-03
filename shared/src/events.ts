@@ -15,6 +15,8 @@ export interface PublicPlayer {
 export interface PublicRoom {
   code: string;
   status: RoomStatus;
+  phase: GamePhase;
+  phaseEndsAt: number | null;
   maxPlayers: number;
   minPlayersToStart: number;
   playerCount: number;
@@ -65,7 +67,7 @@ export interface ServerToClientEvents {
   'chat:receive': (payload: { sender: string, message: string, timestamp: string }) => void;
 
   // 게임 단계 변경시 전체 플레이어에게 알림
-  'game:phaseChanged': (payload: { phase: GamePhase }) => void;
+  'game:phaseChanged': (payload: { phase: GamePhase; phaseEndsAt: number|null }) => void; // phaseEndsAt 추가
   // 투표 정상처리됬는지 알림
   'vote:ack': (payload: { success: boolean, error?: string }) => void;
 

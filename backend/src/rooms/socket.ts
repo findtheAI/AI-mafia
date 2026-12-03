@@ -154,7 +154,7 @@ export function registerRoomSocket(io: AppServer): void {
     });
 
     socket.on('vote:submit', (data) => {
-        submitVote(io, data.roomCode, data.voterNickname, data.targetPlayerNickname)
+        submitVote(io, data.roomCode, data.voterNickname, data.targetPlayerNickname, (response)=>socket.emit('vote:ack',response)); // 마지막거 추가
     });
     
     // 보낸 사람과 방은 payload가 아니라 연결 때 확인한 roomCode/playerId로 정한다. (사칭 방지)

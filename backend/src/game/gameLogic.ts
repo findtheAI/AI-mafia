@@ -36,10 +36,11 @@ export function submitVote(
     roomCode: string,
     voterNickname: string,
     targetNickname: string,
+    sendAck: (data: {success: boolean; error?: string}) => void, // 추가함
 ){
     const room = getRoom(roomCode);
     if (!room) {
-        io.to(roomCode).emit('vote:ack', {
+        sendAck({
             success: false,
             error: 'Room does not exist'
         });
@@ -47,7 +48,7 @@ export function submitVote(
     }
     // 투표 단계인지 확인
     if (room.gameState.phase !== 'vote') {
-        io.to(roomCode).emit('vote:ack', {
+        sendAck({
             success: false,
             error: 'Voting is not available'
         });
@@ -56,7 +57,7 @@ export function submitVote(
     // 투표 시간 지났는지 확인
     if (room.gameState.phase != 'vote') {
         //finishVoting(io, data.roomCode);
-        io.to(roomCode).emit('vote:ack', {
+        sendAck({
             success: false,
             error: 'Voting time has ended.'
         });
@@ -64,7 +65,7 @@ export function submitVote(
     }
     // 자기 자신에게 투표했는지 확인
     if (voterNickname === targetNickname) {
-        io.to(roomCode).emit('vote:ack', {
+        sendAck({
             success: false,
             error: 'Cannot vote yourself.'
         });
@@ -72,7 +73,7 @@ export function submitVote(
     }
     // 이미 투표했는지 확인
     if (room.gameState.votes[voterNickname] !== undefined) {
-        io.to(roomCode).emit('vote:ack', {
+        sendAck({
             success: false,
             error: 'You already voted.'
         });
@@ -80,7 +81,7 @@ export function submitVote(
     }
     // 누가 누구에게 투표했는지 저장
     room.gameState.votes[voterNickname] = targetNickname;
-    io.to(roomCode).emit('vote:ack',{
+    sendAck({
         success: true
     });
     console.log(`Player ${voterNickname} voted for ${targetNickname}`);
@@ -99,11 +100,13 @@ export function startGameLogic(
     io: Server<ClientToServerEvents, ServerToClientEvents>,
     room: Room,
 ) {
-    io.to(room.code).emit('game:phaseChanged', { phase: 'chat' });
-    room.gameState.phase = 'chat'
+    room.gameState.phase = 'chat';
+    room.gameState.phaseEndsAt = Date.now() + CHAT_TIME * 1000;
+    io.to(room.code).emit('game:phaseChanged', { phase: 'chat', phaseEndsAt: room.gameState.phaseEndsAt});
     const timer = setTimeout(() => {
-        room.gameState.phase = 'vote'
-        io.to(room.code).emit('game:phaseChanged', { phase: 'vote' });
+        room.gameState.phase = 'vote';
+        room.gameState.phaseEndsAt = Date.now() + VOTE_TIME * 1000;
+        io.to(room.code).emit('game:phaseChanged', { phase: 'vote', phaseEndsAt: room.gameState.phaseEndsAt});
         startVoteTimer(io, room);
     }, CHAT_TIME * 1000);
     allTimers.set(room.code, timer);

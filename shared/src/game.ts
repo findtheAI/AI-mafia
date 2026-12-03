@@ -7,7 +7,7 @@ export const GAME_PHASES = ['wait', 'chat', 'vote'] as const;
 export type GamePhase = (typeof GAME_PHASES)[number];
 
 // 게임 제한 시간 (초)
-export const CHAT_TIME = 5;
+export const CHAT_TIME = 10;
 export const VOTE_TIME = 10;
 
 // 채팅 한 번에 보낼 수 있는 최대 글자 수 (AI API 비용을 막기 위해 서버도 검사한다)

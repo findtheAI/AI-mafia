@@ -7,7 +7,7 @@ import { useParams, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import type { SyntheticEvent } from 'react';
 import { MAX_CHAT_LENGTH } from '@ai-mafia/shared';
-import type { PublicPlayer, PublicRoom, RoomStatus, ServerToClientEvents } from '@ai-mafia/shared';
+import type { GamePhase, PublicPlayer, PublicRoom, RoomStatus, ServerToClientEvents } from '@ai-mafia/shared';
 import { describeCode } from '@/lib/api';
 import { HOME_PATH, pathForStatus } from '@/lib/routes';
 import { clearSession, loadSession, saveSession } from '@/lib/session';
@@ -27,12 +27,27 @@ export default function WaitPage() {
   const [socket, setSocket] = useState<ReturnType<typeof connectRoomSocket> | null>(null);
   const [chatLog, setChatLog] = useState<ChatMessage[]>([]);
   const [chatInput, setChatInput] = useState('');
+
+  //추가됨
+  const [phase, setPhase] = useState<GamePhase | null>(null); 
+  const [selectedNickname, setSelectedNickname] = useState<string | null>(null);
+  const [voted, setVoted] = useState(false);
+
+  const [phaseEndsAt, setPhaseEndsAt] = useState<number | null>(null);
+  const [now, setNow] = useState(Date.now());
+  //
+
   const [unstable, setUnstable] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [copied, setCopied] = useState(false);
   const sessionRef = useRef<Session | null>(null);
   const logEnd = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const timer = setInterval(() => {setNow(Date.now());}, 250);
+    return() => clearInterval(timer);
+  }, []);
 
   useEffect(() => {
     const session = loadSession(code);
@@ -63,6 +78,8 @@ export default function WaitPage() {
         router.replace(pathForStatus(code, 'ended'));
         return;
       }
+      setPhase(next.phase);
+      setPhaseEndsAt(next.phaseEndsAt);
       setRoom(next);
     };
 
@@ -85,6 +102,28 @@ export default function WaitPage() {
     };
 
     const onChat = (data: ChatMessage) => setChatLog((prev) => [...prev, data]);
+
+    //추가됨
+    const onPhaseChanged = (data: {phase: GamePhase, phaseEndsAt: number|null;}) => {
+      setPhase(data.phase);
+      setPhaseEndsAt(data.phaseEndsAt);
+      if (data.phase === 'vote') {
+        setSelectedNickname(null);
+        setVoted(false);
+      }
+    };
+
+    const onVoteAck = (data: {
+      success: boolean;
+      error?: string;
+    }) => {
+      if (data.success) {
+        setVoted(true);
+        setError('');}
+      else {
+        setError(data.error || '투표에 실패했습니다.');}
+    };
+    //
 
     // waiting / playing / ended. Re-sync instead of trusting only the status,
     // because the theme and players may have changed when the game started.
@@ -121,6 +160,10 @@ export default function WaitPage() {
     s.on('disconnect', onDisconnect);
     s.on('connect_error', onConnectError);
     s.on('chat:receive', onChat);
+    //추가됨
+    s.on('game:phaseChanged', onPhaseChanged);
+    s.on('vote:ack', onVoteAck)
+    //
     s.on('room:statusChanged', onStatus);
     s.on('room:playerJoined', onPlayerJoined);
     s.on('room:playerLeft', onPlayerLeft);
@@ -134,6 +177,10 @@ export default function WaitPage() {
       s.off('disconnect', onDisconnect);
       s.off('connect_error', onConnectError);
       s.off('chat:receive', onChat);
+      //추가됨
+      s.off('game:phaseChanged',onPhaseChanged);
+      s.off('vote:ack', onVoteAck)
+      //
       s.off('room:statusChanged', onStatus);
       s.off('room:playerJoined', onPlayerJoined);
       s.off('room:playerLeft', onPlayerLeft);
@@ -151,6 +198,14 @@ export default function WaitPage() {
   const me = room?.players.find((p) => p.id === session?.playerId);
   const isHost = me?.isHost ?? false;
   const enoughPlayers = room ? room.playerCount >= room.minPlayersToStart : false;
+
+  const secondsLeft = phaseEndsAt === null
+    ? null
+    : Math.max(0, Math.ceil((phaseEndsAt - now) / 1000));
+  
+  const displayTime = secondsLeft === null
+    ? '--:--'
+    : `${String(Math.floor(secondsLeft / 60)).padStart(2, '0')}:${String(secondsLeft % 60).padStart(2, '0')}`;
 
   // The server changes the status and announces it with room:statusChanged; nothing moves locally.
   const startGame = () => {
@@ -218,6 +273,19 @@ export default function WaitPage() {
     setChatInput('');
   };
 
+  //추가됨
+  const submitVote = () => {
+    const session = sessionRef.current;
+    if (!socket || !session || !selectedNickname || voted){
+      return;}
+    socket.emit('vote:submit',{
+      roomCode: session.roomCode,
+      voterNickname: session.nickname,
+      targetPlayerNickname: selectedNickname
+    });
+  };
+  //
+
   const banner = unstable && <p role="status">연결이 불안정해요. 다시 연결하는 중이에요.</p>;
   const errorText = error && <p role="alert">{error}</p>;
 
@@ -281,10 +349,78 @@ export default function WaitPage() {
     );
   }
 
+  //추가됨
+  if (room.status === 'playing' && phase === 'vote') {
+    return (
+      <main style={{maxWidth: 360, margin: '0 auto', padding: 24, display: 'grid', gap: 16}}>
+        <h1>투표</h1>
+        {banner}
+        <p>AI라고 생각하는 플레이어를 선택하세요.</p>
+        <div style={{ display: 'grid', gap: 10 }}>
+          {room.players
+            .filter((player) => player.id !== session?.playerId)
+            .map((player) => (
+              <button
+                key={player.id}
+                type="button"
+                onClick={() => setSelectedNickname(player.nickname)}
+                disabled={voted}
+                style={{
+                  padding: 16,
+                  border: selectedNickname === player.nickname
+                    ? '2px solid #333'
+                    : '1px solid #ccc',
+                  background: selectedNickname === player.nickname
+                    ? '#eee'
+                    : 'white',
+                  borderRadius: 8
+                }}
+              >
+                {player.nickname}
+                {selectedNickname === player.nickname && ' ✓'}
+              </button>
+            ))}
+        </div>
+
+        <button
+          type="button"
+          onClick={submitVote}
+          disabled={!socket || !selectedNickname || voted}
+          style={{ padding: 12 }}
+        >
+          {voted ? '투표 완료' : '투표하기'}
+        </button>
+
+        {voted && <p>다른 플레이어의 투표를 기다리는 중입니다.</p>}
+
+        {errorText}
+      </main>
+    );
+  }
+
+  if (room.status === 'playing' && phase !== 'chat') {
+  return (
+    <main style={{ maxWidth: 360, margin: '0 auto', padding: 24 }}>
+      <p>현재 게임 단계를 확인하는 중입니다.</p>
+      {banner}
+      {errorText}
+    </main>
+  );
+  }
+
+  //
+
   // status === 'playing'
   return (
     <main style={{ maxWidth: 360, margin: '0 auto', padding: 24, display: 'grid', gap: 12 }}>
-      <h1>채팅</h1>
+      <div style={{
+        display: 'flex',
+        justifyContent: 'space-between',
+        alignItems: 'center'
+      }}>
+        <h1 style={{ margin: 0 }}>채팅</h1>
+        <strong style={{ fontSize: 22 }}>{displayTime}</strong>
+      </div>  
       {banner}
       <div style={{ ...box, textAlign: 'center' }}>
         <small>오늘의 주제</small>
@@ -295,12 +431,42 @@ export default function WaitPage() {
           </button>
         )}
       </div>
-      <div style={{ ...box, height: 300, overflowY: 'auto' }}>
-        {chatLog.map((m, i) => (
-          <div key={`${m.timestamp}-${i}`}>
-            <strong>{m.sender}</strong>: {m.message}
-          </div>
-        ))}
+      <div style={{
+        ...box,
+        height: 300,
+        overflowY: 'auto',
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 12
+      }}>
+        {chatLog.map((m, i) => {
+          const isMine = m.sender === session?.nickname;
+
+          return (
+            <div
+              key={`${m.timestamp}-${i}`}
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: isMine ? 'flex-end' : 'flex-start'
+              }}
+            >
+              <small style={{ color: '#777', marginBottom: 4 }}>
+                {isMine ? '나' : m.sender}
+              </small>
+
+              <div style={{
+                background: isMine ? '#d9d9d9' : '#f1f1f1',
+                padding: '10px 14px',
+                borderRadius: 10,
+                maxWidth: '80%',
+                overflowWrap: 'anywhere'
+              }}>
+                {m.message}
+              </div>
+            </div>
+          );
+        })}
         <div ref={logEnd} />
       </div>
       <form onSubmit={sendChat} style={{ display: 'flex', gap: 8 }}>
