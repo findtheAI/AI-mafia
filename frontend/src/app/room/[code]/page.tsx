@@ -7,10 +7,11 @@ import { useParams, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import type { SyntheticEvent } from 'react';
 import type { PublicPlayer, PublicRoom, RoomStatus, ServerToClientEvents } from '@ai-mafia/shared';
+import { describeCode } from '@/lib/api';
 import { HOME_PATH, pathForStatus } from '@/lib/routes';
 import { clearSession, loadSession, saveSession } from '@/lib/session';
 import type { Session } from '@/lib/session';
-import { connectRoomSocket } from '@/lib/socket';
+import { connectRoomSocket, disconnectRoomSocket } from '@/lib/socket';
 
 type ChatMessage = Parameters<ServerToClientEvents['chat:receive']>[0];
 
@@ -27,6 +28,8 @@ export default function WaitPage() {
   const [chatInput, setChatInput] = useState('');
   const [unstable, setUnstable] = useState(false);
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [copied, setCopied] = useState(false);
   const sessionRef = useRef<Session | null>(null);
   const logEnd = useRef<HTMLDivElement>(null);
 
@@ -76,6 +79,9 @@ export default function WaitPage() {
       syncState();
     };
     const onDisconnect = () => setUnstable(true);
+    const onConnectError = (err: Error) => {
+      setError(describeCode(err.message));
+    };
 
     const onChat = (data: ChatMessage) => setChatLog((prev) => [...prev, data]);
 
@@ -86,20 +92,38 @@ export default function WaitPage() {
       else syncState();
     };
 
-    const onPlayers = ({ players }: { players: PublicPlayer[] }) =>
+    const onPlayerJoined = ({ nickname, players }: { nickname: string; players: PublicPlayer[] }) => {
       setRoom((prev) => (prev ? { ...prev, players, playerCount: players.length } : prev));
+      setNotice(`${nickname}님이 입장했어요.`);
+    };
+
+    const onPlayerLeft = ({ nickname, players }: { nickname: string; players: PublicPlayer[] }) => {
+      setRoom((prev) => (prev ? { ...prev, players, playerCount: players.length } : prev));
+      setNotice(`${nickname}님이 나갔어요.`);
+    };
+
+    const onReset = ({ players }: { players: PublicPlayer[] }) => {
+      const me = players.find((p) => p.id === session.playerId);
+      if (me && sessionRef.current) {
+        const updated = { ...sessionRef.current, nickname: me.nickname };
+        sessionRef.current = updated;
+        saveSession(updated);
+      }
+      syncState();
+    };
 
     const onThemeUpdated = ({ newTheme }: { newTheme: string }) => {
-      console.log('[theme:updateAll]', newTheme);
       setRoom((prev) => (prev ? { ...prev, theme: newTheme } : prev));
     };
-    
+
     s.on('connect', onConnect);
     s.on('disconnect', onDisconnect);
+    s.on('connect_error', onConnectError);
     s.on('chat:receive', onChat);
     s.on('room:statusChanged', onStatus);
-    s.on('room:playerJoined', onPlayers);
-    s.on('room:playerLeft', onPlayers);
+    s.on('room:playerJoined', onPlayerJoined);
+    s.on('room:playerLeft', onPlayerLeft);
+    s.on('room:reset', onReset);
     s.on('theme:updateAll', onThemeUpdated);
     setSocket(s);
     if (s.connected) syncState();
@@ -107,10 +131,12 @@ export default function WaitPage() {
     return () => {
       s.off('connect', onConnect);
       s.off('disconnect', onDisconnect);
+      s.off('connect_error', onConnectError);
       s.off('chat:receive', onChat);
       s.off('room:statusChanged', onStatus);
-      s.off('room:playerJoined', onPlayers);
-      s.off('room:playerLeft', onPlayers);
+      s.off('room:playerJoined', onPlayerJoined);
+      s.off('room:playerLeft', onPlayerLeft);
+      s.off('room:reset', onReset);
       s.off('theme:updateAll', onThemeUpdated);
     };
   }, [code, router]);
@@ -132,8 +158,55 @@ export default function WaitPage() {
   };
 
   const refreshTheme = () => {
-    if (!socket || !session) return;
-    socket.emit('theme:refresh', { roomCode: session.roomCode});
+    if (!socket || !session || !isHost) return;
+    socket.emit('theme:refresh', { roomCode: session.roomCode });
+  };
+
+  const copyCode = async () => {
+    let ok = false;
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(code);
+        ok = true;
+      }
+    } catch {
+      ok = false;
+    }
+    if (!ok) {
+      try {
+        const textarea = document.createElement('textarea');
+        textarea.value = code;
+        textarea.style.position = 'fixed';
+        textarea.style.opacity = '0';
+        document.body.appendChild(textarea);
+        textarea.focus();
+        textarea.select();
+        ok = document.execCommand('copy');
+        document.body.removeChild(textarea);
+      } catch {
+        ok = false;
+      }
+    }
+    if (ok) {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    } else {
+      setError('클립보드 복사에 실패했어요. 방 코드를 직접 복사해주세요.');
+    }
+  };
+
+  const leaveRoom = () => {
+    const finish = () => {
+      disconnectRoomSocket();
+      clearSession(code);
+      router.replace(HOME_PATH);
+    };
+    if (!socket) {
+      finish();
+      return;
+    }
+    socket.emit('room:leave', finish);
+    setTimeout(finish, 1500);
   };
 
   const sendChat = (event: SyntheticEvent) => {
@@ -162,9 +235,23 @@ export default function WaitPage() {
       <main style={{ maxWidth: 360, margin: '0 auto', padding: 24, display: 'grid', gap: 16 }}>
         <h1>대기실</h1>
         {banner}
-        <p>
-          방 코드: <strong>{code}</strong>
+        <p style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+          <span>
+            방 코드: <strong>{code}</strong>
+          </span>
+          <button type="button" onClick={copyCode}>
+            {copied ? '복사됨!' : '코드 복사'}
+          </button>
         </p>
+        <div style={{ ...box, textAlign: 'center' }}>
+          <small>오늘의 주제</small>
+          <p style={{ margin: '4px 0 8px', fontWeight: 700 }}>{room.theme || '불러오는 중…'}</p>
+          {isHost && (
+            <button type="button" onClick={refreshTheme} disabled={!socket}>
+              주제 새로고침
+            </button>
+          )}
+        </div>
         <div style={box}>
           <small>
             참가자 {room.playerCount}/{room.maxPlayers}
@@ -179,8 +266,12 @@ export default function WaitPage() {
             ))}
           </ul>
         </div>
+        {notice && <small role="status">{notice}</small>}
         <button type="button" onClick={startGame} disabled={!socket || !isHost || !enoughPlayers}>
           게임 시작
+        </button>
+        <button type="button" onClick={leaveRoom}>
+          나가기
         </button>
         {!isHost && <small>방장이 게임을 시작해요.</small>}
         {isHost && !enoughPlayers && <small>최소 {room.minPlayersToStart}명이 필요해요.</small>}
@@ -197,9 +288,11 @@ export default function WaitPage() {
       <div style={{ ...box, textAlign: 'center' }}>
         <small>오늘의 주제</small>
         <p style={{ margin: '4px 0 8px', fontWeight: 700 }}>{room.theme || '불러오는 중…'}</p>
-        <button type="button" onClick={refreshTheme} disabled={!socket}>
-          주제 새로고침
-        </button>
+        {isHost && (
+          <button type="button" onClick={refreshTheme} disabled={!socket}>
+            주제 새로고침
+          </button>
+        )}
       </div>
       <div style={{ ...box, height: 300, overflowY: 'auto' }}>
         {chatLog.map((m, i) => (
