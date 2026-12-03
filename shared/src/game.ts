@@ -7,7 +7,7 @@ export const GAME_PHASES = ['wait', 'chat', 'vote'] as const;
 export type GamePhase = (typeof GAME_PHASES)[number];
 
 // 게임 제한 시간 (초)
-export const CHAT_TIME = 5;
+export const CHAT_TIME = 10;
 export const VOTE_TIME = 10;
 
 // 게임) 상태
