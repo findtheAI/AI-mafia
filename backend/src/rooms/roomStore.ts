@@ -1,5 +1,5 @@
 import { randomBytes, randomInt } from 'node:crypto';
-import type { GamePhase, GameState, PublicRoom, RoomStatus } from '@ai-mafia/shared';
+import type { GameState, PublicRoom, RoomStatus } from '@ai-mafia/shared';
 import { generateNickname } from './nicknames.js';
 import fs from 'node:fs'; 
 
@@ -135,17 +135,14 @@ function requireMember(room: Room, rawPlayerId: unknown): Player {
   return player;
 }
 
+// 게임 시작 전 상태. 방을 만들 때와 다시 하기 때 쓴다.
+function newGameState(): GameState {
+  return { phase: 'wait', phaseEndsAt: null, votes: {} };
+}
+
 // 방 만들기: 만든 사람이 방장으로 들어가고, 닉네임은 서버가 정해준다.
 export function createRoom(): { room: Room; player: Player } {
   const now = Date.now();
-  const defaultPhase: GamePhase = 'wait'
-  const votesRecord: Record<string, string> = {}
-  const gameState: GameState = {
-    phase: defaultPhase,
-    phaseEndsAt: null,
-    votes: votesRecord,
-  }
-
   const room: Room = {
     code: generateCode(),
     status: 'waiting',
@@ -157,7 +154,7 @@ export function createRoom(): { room: Room; player: Player } {
     createdAt: now,
     lastActiveAt: now,
     theme: getTheme(),
-    gameState: gameState,
+    gameState: newGameState(),
   };
   const player = addPlayer(room, true);
   rooms.set(room.code, room);
@@ -206,6 +203,7 @@ export function rematchRoom(
     room.ai = null;
     room.votes = {};
     room.chat = [];
+    room.gameState = newGameState(); // 지난 게임의 단계와 투표가 남으면 다음 게임 투표가 막힌다
     const taken = new Set<string>();
     for (const p of room.players) {
       p.nickname = generateNickname(taken);
@@ -306,8 +304,16 @@ export function toPublicRoom(room: Room): PublicRoom {
     minPlayersToStart: MIN_PLAYERS_TO_START,
     playerCount: room.players.length,
     players: room.players.map((p) => ({ id: p.id, nickname: p.nickname, isHost: p.isHost })),
+    candidates: voteCandidates(room),
     theme: room.theme,
   };
+}
+
+// 투표 후보(사람 + AI). 순서로 AI가 티 나지 않게 가나다순으로 정렬한다.
+export function voteCandidates(room: Room): string[] {
+  const names = room.players.map((p) => p.nickname);
+  if (room.ai) names.push(room.ai.nickname);
+  return names.sort((a, b) => a.localeCompare(b, 'ko'));
 }
 
 export function cleanupExpiredRooms(now: number = Date.now()): number {

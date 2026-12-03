@@ -51,13 +51,18 @@ test('방 코드 누락 / 없는 방 / 가득 찬 방 / 시작한 방은 거절�
   assert.throws(() => store.joinRoom(started.code), { status: 409, code: 'ROOM_NOT_JOINABLE' });
 });
 
-test('공개 정보에는 AI와 투표 내용이 없다', () => {
+test('공개 정보에는 누가 AI인지와 투표 내용이 없다 (AI 닉네임은 투표 후보에만 섞여 있다)', () => {
   const { room } = makeRoom(3);
-  room.ai = { nickname: '비밀 AI' };
-  room.votes = { 철수: '비밀 AI' };
-  const json = JSON.stringify(store.toPublicRoom(room));
-  assert.equal(json.includes('비밀 AI'), false);
+  room.ai = { nickname: '가 AI' }; // 가나다순 맨 앞이 되는 이름: 뒤에 붙이기만 했다면 순서가 달라진다
+  room.votes = { 철수: '가 AI' };
+  const pub = store.toPublicRoom(room);
+  const names = room.players.map((p) => p.nickname);
+  assert.equal(pub.players.some((p) => p.nickname === '가 AI'), false);
+  assert.deepEqual(pub.candidates, [...names, '가 AI'].sort((a, b) => a.localeCompare(b, 'ko')));
+  assert.equal(pub.candidates[0], '가 AI');
+  const json = JSON.stringify(pub);
   assert.equal(json.includes('votes'), false);
+  assert.equal(json.includes('"ai"'), false);
 });
 
 test('오래된 방은 정리된다', () => {
