@@ -108,9 +108,8 @@ x-websocket-events:
   clientToServer:
     chatSend:
       event: chat:send
+      # 보낸 사람과 방은 서버가 소켓 연결 정보로 정한다. 비어 있거나 200자를 넘으면 무시한다.
       payload:
-        roomCode: 방코드
-        sender: 닉네임
         message: 메시지
   serverToClient:
     chatReceive:

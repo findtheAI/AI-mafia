@@ -4,6 +4,7 @@ import type {
   ServerToClientEvents,
   SocketAck,
 } from '@ai-mafia/shared';
+import { generateNickname } from './nicknames.js';
 import { computeResult } from './roomResult.js';
 import {
   RoomError,
@@ -19,7 +20,8 @@ import {
 } from './roomStore.js';
 import type { Player, Room } from './roomStore.js';
 import { startGameLogic, submitVote } from '../game/gameLogic.js';
-import { CHAT_TIME, GAME_PHASES, GamePhase } from '@ai-mafia/shared';
+import { onHumanChat } from '../ai/aiPlayer.js';
+import { CHAT_TIME, GAME_PHASES, GamePhase, MAX_CHAT_LENGTH } from '@ai-mafia/shared';
 // 소켓 하나(= 연결 하나)에 붙여두는 정보: 이 연결이 어느 방의 누구인지
 export interface RoomSocketData {
   roomCode?: string;
@@ -143,6 +145,7 @@ export function registerRoomSocket(io: AppServer): void {
         const room = getRoom(roomCode);
         if (room.status !== 'waiting') return; // ignore double clicks
         room.status = 'playing';
+        room.ai = { nickname: generateNickname(new Set(room.players.map((p) => p.nickname))) }; // AI 합류
         announceStatus(io, room);
         startGameLogic(io, room)
       } catch (error) {
@@ -154,13 +157,27 @@ export function registerRoomSocket(io: AppServer): void {
         submitVote(io, data.roomCode, data.voterNickname, data.targetPlayerNickname, (response)=>socket.emit('vote:ack',response)); // 마지막거 추가
     });
     
+    // 보낸 사람과 방은 payload가 아니라 연결 때 확인한 roomCode/playerId로 정한다. (사칭 방지)
     socket.on('chat:send', (data) => {
-      console.log(data.message);
-      io.to(data.roomCode).emit('chat:receive', {
-        sender: data.sender,
-        message: data.message,
+      const message = typeof data?.message === 'string' ? data.message.trim() : '';
+      if (message === '' || message.length > MAX_CHAT_LENGTH) return;
+      let room: Room;
+      try {
+        room = getRoom(roomCode);
+      } catch {
+        return; // 방이 이미 사라졌다
+      }
+      const sender = room.players.find((p) => p.id === playerId);
+      if (!sender) return; // 방에서 나간 뒤 남은 연결
+
+      io.to(roomCode).emit('chat:receive', {
+        sender: sender.nickname,
+        message,
         timestamp: new Date().toISOString()
       });
+      // 채팅 기록을 남기고 AI가 끼어들지 정한다
+      room.chat.push({ sender: sender.nickname, message });
+      void onHumanChat(io, room);
     });
 
     socket.on('theme:refresh', () => {

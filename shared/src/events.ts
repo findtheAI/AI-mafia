@@ -87,7 +87,8 @@ export interface ClientToServerEvents {
   // 나가기
   'room:leave': (ack: (res: SocketAck) => void) => void;
   // 메시지 보내기
-  'chat:send' : (payload: { sender: string, message: string, roomCode: string }) => void; // 플레이어가 서버한테 메시지를 보내는 이벤트
+  // 플레이어가 서버한테 메시지를 보내는 이벤트. 보낸 사람과 방은 서버가 연결 정보로 정한다. (최대 MAX_CHAT_LENGTH자)
+  'chat:send' : (payload: { message: string }) => void;
 
   // 호스트가 게임 시작 버튼 누름
   'game:start': (payload: { roomCode: string }) => void;
