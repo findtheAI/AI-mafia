@@ -151,7 +151,7 @@ export function registerRoomSocket(io: AppServer): void {
     });
 
     socket.on('vote:submit', (data) => {
-        submitVote(io, data.roomCode, data.voterNickname, data.targetPlayerNickname)
+        submitVote(io, data.roomCode, data.voterNickname, data.targetPlayerNickname, (response)=>socket.emit('vote:ack',response)); // 마지막거 추가
     });
     
     socket.on('chat:send', (data) => {

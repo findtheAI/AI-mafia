@@ -73,7 +73,7 @@ function generateCode(): string {
 
 // 주제 파일을 읽고 랜덤하게 뽑아서 리턴하는 도우미 함수
 function getTheme() {
-  const themes = fs.readFileSync('./src/resources/themes.txt', 'utf8')
+  const themes = fs.readFileSync(new URL('../resources/themes.txt', import.meta.url),'utf8')
       .split('\n')
       .map((line: string) => line.trim())
       .filter(Boolean);
@@ -297,6 +297,8 @@ export function toPublicRoom(room: Room): PublicRoom {
   return {
     code: room.code,
     status: room.status,
+    phase: room.gameState.phase,
+    phaseEndsAt: room.gameState.phaseEndsAt,
     maxPlayers: MAX_PLAYERS,
     minPlayersToStart: MIN_PLAYERS_TO_START,
     playerCount: room.players.length,
