@@ -6,6 +6,7 @@
 import { useParams, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import type { SyntheticEvent } from 'react';
+import { MAX_CHAT_LENGTH } from '@ai-mafia/shared';
 import type { PublicPlayer, PublicRoom, RoomStatus, ServerToClientEvents } from '@ai-mafia/shared';
 import { describeCode } from '@/lib/api';
 import { HOME_PATH, pathForStatus } from '@/lib/routes';
@@ -213,7 +214,7 @@ export default function WaitPage() {
     event.preventDefault();
     const message = chatInput.trim();
     if (!message || !socket || !session) return;
-    socket.emit('chat:send', { sender: session.nickname, message, roomCode: session.roomCode });
+    socket.emit('chat:send', { message });
     setChatInput('');
   };
 
@@ -309,6 +310,7 @@ export default function WaitPage() {
           onChange={(e) => setChatInput(e.target.value)}
           placeholder="메시지를 입력하세요"
           autoComplete="off"
+          maxLength={MAX_CHAT_LENGTH}
         />
         <button type="submit">전송</button>
       </form>
