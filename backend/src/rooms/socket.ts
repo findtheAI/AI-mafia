@@ -181,13 +181,16 @@ export function registerRoomSocket(io: AppServer): void {
     });
 
     socket.on('theme:refresh', () => {
-      const room = getRoom(roomCode);
-      const player = room.players.find((p) => p.id === playerId);
-      const isHost = player?.isHost === true;
-      if(isHost){
+      try {
+        const room = getRoom(roomCode);
+        if (room.status !== 'waiting') return;
+        const player = room.players.find((p) => p.id === playerId);
+        if (player?.isHost !== true) return;
         updateTheme(roomCode);
+        io.to(roomCode).emit('theme:updateAll', { newTheme: room.theme });
+      } catch {
+        // 방이 이미 사라진 경우 무시
       }
-      io.to(roomCode).emit('theme:updateAll', {newTheme: room.theme})
     });
 
     // 다시 하기: 대기실로 되돌리고 닉네임을 새로 배정한다. 방 전체에 room:reset을 보낸다.

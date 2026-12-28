@@ -134,12 +134,13 @@ export default function WaitPage() {
 
     const onPlayerJoined = ({ nickname, players }: { nickname: string; players: PublicPlayer[] }) => {
       setRoom((prev) => (prev ? { ...prev, players, playerCount: players.length } : prev));
-      setNotice(`${nickname}님이 입장했어요.`);
+      const idx = players.findIndex((p) => p.nickname === nickname);
+      setNotice(idx >= 0 ? `플레이어 ${idx + 1}님이 입장했어요.` : '새 플레이어가 입장했어요.');
     };
 
-    const onPlayerLeft = ({ nickname, players }: { nickname: string; players: PublicPlayer[] }) => {
+    const onPlayerLeft = ({ players }: { nickname: string; players: PublicPlayer[] }) => {
       setRoom((prev) => (prev ? { ...prev, players, playerCount: players.length } : prev));
-      setNotice(`${nickname}님이 나갔어요.`);
+      setNotice('플레이어가 나갔어요.');
     };
 
     const onReset = ({ players }: { players: PublicPlayer[] }) => {
@@ -214,7 +215,7 @@ export default function WaitPage() {
   };
 
   const refreshTheme = () => {
-    if (!socket || !session || !isHost) return;
+    if (!socket || !session || !isHost || room?.status !== 'waiting') return;
     socket.emit('theme:refresh', { roomCode: session.roomCode });
   };
 
@@ -326,9 +327,9 @@ export default function WaitPage() {
             참가자 {room.playerCount}/{room.maxPlayers}
           </small>
           <ul style={{ margin: '8px 0 0', paddingLeft: 20 }}>
-            {room.players.map((p) => (
+            {room.players.map((p, index) => (
               <li key={p.id}>
-                {p.nickname}
+                {`플레이어 ${index + 1}`}
                 {p.isHost && ' 👑'}
                 {p.id === session?.playerId && ' (나)'}
               </li>
@@ -424,12 +425,7 @@ export default function WaitPage() {
       {banner}
       <div style={{ ...box, textAlign: 'center' }}>
         <small>오늘의 주제</small>
-        <p style={{ margin: '4px 0 8px', fontWeight: 700 }}>{room.theme || '불러오는 중…'}</p>
-        {isHost && (
-          <button type="button" onClick={refreshTheme} disabled={!socket}>
-            주제 새로고침
-          </button>
-        )}
+        <p style={{ margin: '4px 0 0', fontWeight: 700 }}>{room.theme || '불러오는 중…'}</p>
       </div>
       <div style={{
         ...box,
