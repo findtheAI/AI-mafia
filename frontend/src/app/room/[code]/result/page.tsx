@@ -29,6 +29,7 @@ export default function ResultPage() {
   const [session, setSession] = useState<Session | null>(null);
   const [view, setView] = useState<View>('loading');
   const [result, setResult] = useState<RoomResult | null>(null);
+  const [isHost, setIsHost] = useState(false);
   const [unstable, setUnstable] = useState(false);
   const [busy, setBusy] = useState<'rematch' | 'leave' | null>(null);
   const [actionError, setActionError] = useState('');
@@ -60,6 +61,10 @@ export default function ResultPage() {
       });
     };
 
+    // 방장이 나가거나 바뀌면 내가 방장이 될 수 있다.
+    const onPlayers = ({ players }: { players: PublicPlayer[] }) =>
+      setIsHost(players.some((p) => p.id === session.playerId && p.isHost));
+
     // COMMON-04: 결과 단계가 아니면 방 상태에 맞는 화면으로 보낸다.
     const handleRoom = (room: PublicRoom) => {
       const me = room.players.find((p) => p.id === session.playerId);
@@ -72,6 +77,7 @@ export default function ResultPage() {
         router.replace(pathForStatus(code, room.status));
         return;
       }
+      onPlayers(room);
       requestResult();
     };
 
@@ -99,7 +105,7 @@ export default function ResultPage() {
       if (status === 'ended') requestResult();
       else router.replace(pathForStatus(code, status));
     };
-    // 다른 사람이(또는 내가) "다시 하기"를 눌러 방이 대기실로 돌아갔다. 닉네임이 새로 배정됐다.
+    // 방장이 "다시 하기"를 눌러 방이 대기실로 돌아갔다. 닉네임이 새로 배정됐다.
     const onReset = ({ players }: { players: PublicPlayer[] }) => {
       const me = players.find((p) => p.id === session.playerId);
       if (!me) {
@@ -115,6 +121,8 @@ export default function ResultPage() {
     socket.on('connect_error', onConnectError);
     socket.on('room:statusChanged', onStatusChanged);
     socket.on('room:reset', onReset);
+    socket.on('room:playerLeft', onPlayers);
+    socket.on('room:hostChanged', onPlayers);
     if (socket.connected) syncState();
 
     return () => {
@@ -123,10 +131,12 @@ export default function ResultPage() {
       socket.off('connect_error', onConnectError);
       socket.off('room:statusChanged', onStatusChanged);
       socket.off('room:reset', onReset);
+      socket.off('room:playerLeft', onPlayers);
+      socket.off('room:hostChanged', onPlayers);
     };
   }, [code, session, router]);
 
-  // RESULT-04: 같은 방의 대기실로 돌아간다. 닉네임은 서버가 새로 배정해준다.
+  // RESULT-04: 방장만 누를 수 있다. 같은 방의 대기실로 돌아간다. 닉네임은 서버가 새로 배정해준다.
   function onRematch() {
     if (!session || busy) return;
     setBusy('rematch');
@@ -252,13 +262,14 @@ export default function ResultPage() {
         </section>
 
         <div className={styles.actions}>
-          <button type="button" className={theme.button} onClick={onRematch} disabled={busy !== null}>
+          <button type="button" className={theme.button} onClick={onRematch} disabled={busy !== null || !isHost}>
             {busy === 'rematch' ? '이동 중…' : '다시 플레이하기'}
           </button>
           <button type="button" className={theme.button} onClick={onLeave} disabled={busy !== null}>
             나가기
           </button>
         </div>
+        {!isHost && <p className={styles.hint}>방장이 다시 시작할 수 있어요.</p>}
         <p className={styles.error} role="alert">
           {actionError}
         </p>

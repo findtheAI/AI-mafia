@@ -2,6 +2,7 @@ import { createServer } from 'node:http';
 import express from 'express';
 import { Server } from 'socket.io';
 import type {ClientToServerEvents, ServerToClientEvents} from '@ai-mafia/shared';
+import { pickProvider } from './ai/aiPlayer.js';
 import { setupRooms } from './http/setup.js';
 import { registerRoomSocket } from './socket/roomHandlers.js';
 import type { RoomSocketData } from './socket/types.js';
@@ -13,8 +14,11 @@ try {
   // .env 없음
 }
 
-if (!process.env.ANTHROPIC_API_KEY) {
-  console.warn('[ai] ANTHROPIC_API_KEY가 없어서 AI가 채팅하지 않습니다. backend/.env를 확인하세요.');
+const ai = pickProvider();
+if (ai) {
+  console.log(`[ai] ${ai.model} 사용 (${ai.keyName})`);
+} else {
+  console.warn('[ai] 쓸 수 있는 API 키가 없어서 AI가 채팅하지 않습니다. backend/.env의 키와 AI_MODEL을 확인하세요.');
 }
 
 const PORT = Number(process.env.PORT ?? 8000);

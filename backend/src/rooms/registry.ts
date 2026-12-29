@@ -133,8 +133,8 @@ export function joinRoom(rawCode: unknown): { room: Room; player: Player } {
   return { room, player };
 }
 
-// 다시 하기: 결과가 나온 방을 대기실 상태로 되돌린다. 닉네임은 모두 새로 뽑는다.
-// 이미 대기실이면 아무것도 바꾸지 않고(reset: false) 그대로 돌려준다. (누가 먼저 눌러도 같은 결과가 되도록)
+// 다시 하기: 방장만 결과가 나온 방을 대기실 상태로 되돌릴 수 있다. 닉네임은 모두 새로 뽑는다.
+// 이미 대기실이면 아무것도 바꾸지 않고(reset: false) 그대로 돌려준다. (두 번 눌러도 괜찮도록)
 export function rematchRoom(
   rawCode: unknown,
   rawPlayerId: unknown,
@@ -147,6 +147,9 @@ export function rematchRoom(
   }
   let reset = false;
   if (room.status === 'ended') {
+    if (!player.isHost) {
+      throw new RoomError(403, 'NOT_HOST', 'Only the host can restart the game.');
+    }
     room.status = 'waiting';
     room.ai = null;
     room.votes = {};
@@ -240,6 +243,23 @@ export function removeStalePlayers(now: number = Date.now()): { room: Room | nul
     }
   }
   return removed;
+}
+
+// 결과 화면에서 방장이 STALE_PLAYER_MS 넘게 끊겨 있으면 연결된 다음 사람에게 방장을 넘긴다. (안 넘기면 아무도 다시 하기를 못 한다)
+// 내보내지는 않는다: 사람이 빠지면 그 사람의 표도 빠져서 결과가 달라진다.
+export function replaceStaleHosts(now: number = Date.now()): Room[] {
+  const changed: Room[] = [];
+  for (const room of rooms.values()) {
+    if (room.status !== 'ended') continue;
+    const host = room.players.find((p) => p.isHost);
+    if (!host || host.connections > 0 || now - host.lastSeenAt <= STALE_PLAYER_MS) continue;
+    const next = room.players.find((p) => p.connections > 0);
+    if (!next) continue;
+    host.isHost = false;
+    next.isHost = true;
+    changed.push(room);
+  }
+  return changed;
 }
 
 // 닉네임 같은 화면용 정보만 반환. AI 정보와 투표 내용은 절대 넣지 않는다.

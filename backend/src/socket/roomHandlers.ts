@@ -13,6 +13,7 @@ import {
   markDisconnected,
   rematchRoom,
   removeStalePlayers,
+  replaceStaleHosts,
   toPublicRoom,
   updateTheme,
 } from '../rooms/registry.js';
@@ -57,9 +58,13 @@ export function announceStatus(io: AppServer, room: Room): void {
 }
 
 // 대기실에서 소켓 연결 없이 오래 머문 사람(방 만들기/입장만 하고 떠난 경우)을 내보내고 알린다.
+// 결과 화면에서는 떠난 방장 대신 다른 사람을 방장으로 바꾸고 알린다.
 export function sweepStalePlayers(io: AppServer): void {
   for (const { room, player } of removeStalePlayers()) {
     broadcastLeft(io, room, player);
+  }
+  for (const room of replaceStaleHosts()) {
+    io.to(room.code).emit('room:hostChanged', { players: toPublicRoom(room).players });
   }
 }
 
@@ -156,7 +161,7 @@ export function registerRoomSocket(io: AppServer): void {
       }
     });
 
-    // 다시 하기: 대기실로 되돌리고 닉네임을 새로 배정한다. 방 전체에 room:reset을 보낸다.
+    // 다시 하기(방장만): 대기실로 되돌리고 닉네임을 새로 배정한다. 방 전체에 room:reset을 보낸다.
     socket.on('room:rematch', (ack) => {
       respond(ack, () => {
         const { room, reset } = rematchRoom(roomCode, playerId);
