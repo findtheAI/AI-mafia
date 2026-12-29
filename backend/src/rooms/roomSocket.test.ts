@@ -118,7 +118,11 @@ test('현재 방 상태 조회: 단계와 참가자를 준다 (AI/투표 정보�
   assert.equal(res.room.status, 'waiting');
   assert.equal(res.room.players.length, 2);
   assert.equal(res.room.maxPlayers, 6);
-  assert.equal(JSON.stringify(res).includes('비밀 AI'), false);
+  // AI 닉네임은 투표 후보에만 섞여 있고, 누가 AI인지와 투표 내용은 없다
+  const { candidates, ...rest } = res.room;
+  assert.equal(candidates.includes('비밀 AI'), true);
+  assert.equal(JSON.stringify(rest).includes('비밀 AI'), false);
+  assert.equal(JSON.stringify(res).includes('votes'), false);
 
   room.status = 'ended';
   assert.equal(socket.call('room:getState').room.status, 'ended'); // 단계가 바뀌면 바뀐 값을 준다

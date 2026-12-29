@@ -66,6 +66,8 @@ export function describeCode(code: string): string {
       return '이미 게임이 시작된 방이라 들어갈 수 없어요.';
     case 'ROOM_FULL':
       return '방이 가득 찼어요. (최대 6명)';
+    case 'TOO_MANY_REQUESTS':
+      return '방을 너무 많이 만들었어요. 1분 뒤에 다시 시도해주세요.';
     case 'RESULT_NOT_READY':
       return '아직 결과가 공개되지 않았어요.';
     case 'ROOM_NOT_ENDED':

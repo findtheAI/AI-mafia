@@ -4,6 +4,7 @@ import type { AddressInfo } from 'node:net';
 import { after, before, beforeEach, test } from 'node:test';
 import express from 'express';
 import * as store from './roomStore.js';
+import { MAX_CREATES_PER_MINUTE } from './roomRoutes.js';
 import { setupRooms } from './setup.js';
 
 // 실제로 서버를 띄워서 HTTP로 요청을 보내는 테스트. REST는 방 만들기/입장 두 가지뿐이다.
@@ -83,4 +84,12 @@ test('깨진 JSON을 보내면 400', async () => {
     body: '{ not json',
   });
   assert.equal(res.status, 400);
+});
+
+// 한도를 다 쓰므로 이 파일의 마지막 테스트로 둔다.
+test('같은 IP에서 방을 너무 많이 만들면 429', async () => {
+  let last = await post('/api/room/create');
+  for (let i = 0; i < MAX_CREATES_PER_MINUTE; i++) last = await post('/api/room/create');
+  assert.equal(last.status, 429);
+  assert.equal(last.json.code, 'TOO_MANY_REQUESTS');
 });

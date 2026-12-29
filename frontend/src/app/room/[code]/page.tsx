@@ -358,27 +358,28 @@ export default function WaitPage() {
         {banner}
         <p>AI라고 생각하는 플레이어를 선택하세요.</p>
         <div style={{ display: 'grid', gap: 10 }}>
-          {room.players
-            .filter((player) => player.id !== session?.playerId)
-            .map((player) => (
+          {/* 후보는 사람 + AI (서버가 순서를 섞어서 보낸다). 나는 뺀다. */}
+          {room.candidates
+            .filter((nickname) => nickname !== me?.nickname)
+            .map((nickname) => (
               <button
-                key={player.id}
+                key={nickname}
                 type="button"
-                onClick={() => setSelectedNickname(player.nickname)}
+                onClick={() => setSelectedNickname(nickname)}
                 disabled={voted}
                 style={{
                   padding: 16,
-                  border: selectedNickname === player.nickname
+                  border: selectedNickname === nickname
                     ? '2px solid #333'
                     : '1px solid #ccc',
-                  background: selectedNickname === player.nickname
+                  background: selectedNickname === nickname
                     ? '#eee'
                     : 'white',
                   borderRadius: 8
                 }}
               >
-                {player.nickname}
-                {selectedNickname === player.nickname && ' ✓'}
+                {nickname}
+                {selectedNickname === nickname && ' ✓'}
               </button>
             ))}
         </div>

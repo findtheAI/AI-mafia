@@ -1,6 +1,6 @@
 import { CHAT_TIME, VOTE_TIME, ClientToServerEvents, GAME_PHASES, ServerToClientEvents } from "@ai-mafia/shared";
 import { Server } from "socket.io";
-import { getRoom, Room } from "../rooms/roomStore";
+import { getRoom, Room, voteCandidates } from "../rooms/roomStore";
 import { announceStatus } from "../rooms/socket";
 
 const allTimers = new Map<string, ReturnType<typeof setTimeout>>();
@@ -17,17 +17,24 @@ function deleteRoomTimer(
     return allTimers.delete(roomCode);
 }
 
+// 게임 종료: 결과 계산(computeResult)은 room.votes를 읽으므로 투표를 옮기고 모두에게 알린다.
+// 남은 타이머도 지워서, 다시 하기 후 새 게임이 이전 게임의 타이머로 끝나지 않게 한다.
+function finishGame(
+    io: Server<ClientToServerEvents, ServerToClientEvents>,
+    room: Room,
+){
+    deleteRoomTimer(room.code);
+    if (room.status === 'ended') return; // 이미 끝났으면 송출 안함
+    room.votes = { ...room.gameState.votes };
+    room.status = 'ended';
+    announceStatus(io, room);
+}
+
 function startVoteTimer(
     io: Server<ClientToServerEvents, ServerToClientEvents>,
     room: Room,
 ){
-    const timer = setTimeout(() => {
-        if(room.status != 'ended'){//이미 끝났으면 송출 안함
-            room.status = 'ended';
-            announceStatus(io, room);
-        }
-        deleteRoomTimer(room.code);
-    }, VOTE_TIME * 1000);
+    const timer = setTimeout(() => finishGame(io, room), VOTE_TIME * 1000);
     allTimers.set(room.code, timer)
 }
 
@@ -71,6 +78,14 @@ export function submitVote(
         });
         return;
     }
+    // 후보(사람 + AI)에게만 투표할 수 있다
+    if (!voteCandidates(room).includes(targetNickname)) {
+        sendAck({
+            success: false,
+            error: 'Not a candidate.'
+        });
+        return;
+    }
     // 이미 투표했는지 확인
     if (room.gameState.votes[voterNickname] !== undefined) {
         sendAck({
@@ -89,10 +104,7 @@ export function submitVote(
     const totalVotes = Object.keys(room.gameState.votes).length;
     
     if(totalVotes === room.players.length) {
-        if(room.status != 'ended'){//이미 끝났으면 송출 안함
-            room.status = 'ended';
-            announceStatus(io, room);
-        }
+        finishGame(io, room);
     }
 }
 

@@ -1,6 +1,8 @@
 import express from 'express';
 import type { Router } from 'express';
-import { createRoom, joinRoom, toPublicRoom, updateTheme } from './roomStore.js';
+import { RoomError, createRoom, joinRoom, toPublicRoom, updateTheme } from './roomStore.js';
+
+export const MAX_CREATES_PER_MINUTE = 10; // 같은 IP에서 1분에 만들 수 있는 방 수
 
 interface JoinBody {
   roomCode?: unknown;
@@ -13,8 +15,25 @@ interface JoinBody {
 export function createRoomRouter(): Router {
   const router = express.Router();
 
+  // 방 생성 남용 방지: 1분마다 비우는 IP별 횟수.
+  // shortcut: 서버 한 대, 프록시 없음 기준. 프록시 뒤에 배포하면 app.set('trust proxy', ...)를 켜야 IP가 구분된다.
+  const creates = new Map<string, number>();
+  let windowStart = 0;
+  function limitCreate(ip: string): void {
+    if (Date.now() - windowStart >= 60_000) {
+      creates.clear();
+      windowStart = Date.now();
+    }
+    const count = (creates.get(ip) ?? 0) + 1;
+    creates.set(ip, count);
+    if (count > MAX_CREATES_PER_MINUTE) {
+      throw new RoomError(429, 'TOO_MANY_REQUESTS', 'Too many rooms created. Try again later.');
+    }
+  }
+
   // 방 생성: 만든 사람이 방장으로 자동 입장, 닉네임은 서버가 배정
-  router.post('/create', (_req, res) => {
+  router.post('/create', (req, res) => {
+    limitCreate(req.ip ?? '');
     const { room, player } = createRoom();
     res.status(201).json({
       success: true,

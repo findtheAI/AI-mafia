@@ -21,6 +21,8 @@ export interface PublicRoom {
   minPlayersToStart: number;
   playerCount: number;
   players: PublicPlayer[];
+  // 투표 후보: 사람과 AI의 닉네임을 가나다순으로 섞은 목록. 누가 AI인지는 표시하지 않는다.
+  candidates: string[];
   theme: string;
 }
 
