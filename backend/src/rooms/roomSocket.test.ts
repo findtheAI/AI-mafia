@@ -187,10 +187,13 @@ test('AI 정보는 참가 알림에 절대 실리지 않는다', () => {
 
 test('다시 하기: ended 방이 대기실로 돌아가고 방 전체에 room:reset이 간다 (두 번째 호출은 알리지 않는다)', () => {
   const { room, host, others } = setup(2);
-  const { socket } = io.connect(asQuery(room.code, others[0]!));
-  io.connect(asQuery(room.code, host));
+  const { socket: guest } = io.connect(asQuery(room.code, others[0]!));
+  const { socket } = io.connect(asQuery(room.code, host));
   room.status = 'ended';
   room.ai = { nickname: '테스트 AI' };
+
+  assert.equal(guest.call('room:rematch').code, 'NOT_HOST'); // 방장이 아니면 실패하고 아무 일도 없다
+  assert.equal(io.eventsOf('room:reset').length, 0);
 
   const res = socket.call('room:rematch');
   assert.equal(res.success, true);
@@ -250,6 +253,17 @@ test('연결이 끊기면 연결 수가 줄고, 대기실에서 오래 비어 �
   assert.equal(left.length, 1);
   assert.equal(left[0]?.payload.nickname, host.nickname);
   assert.equal(room.players.length, 1);
+});
+
+test('결과 화면에서 방장이 오래 끊기면 room:hostChanged로 새 방장을 알린다', () => {
+  const { room, host, others } = setup(2);
+  io.connect(asQuery(room.code, others[0]!));
+  room.status = 'ended';
+  host.lastSeenAt -= store.STALE_PLAYER_MS + 1000;
+  sweepStalePlayers(io as unknown as AppServer);
+  const changed = io.eventsOf('room:hostChanged');
+  assert.equal(changed.length, 1);
+  assert.equal(changed[0]?.payload.players.find((p: any) => p.isHost).id, others[0]!.id);
 });
 
 test('announceStatus: 방 전체에 현재 단계를 알린다', () => {

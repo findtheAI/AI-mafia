@@ -65,6 +65,8 @@ export interface ServerToClientEvents {
   'room:statusChanged': (payload: { status: RoomStatus }) => void;
   // 방 전체: 다시 하기로 대기실로 돌아갔고 닉네임이 새로 배정됐다. 내 닉네임은 players에서 내 id로 찾는다.
   'room:reset': (payload: { players: PublicPlayer[] }) => void;
+  // 방 전체: 결과 화면에서 방장이 오래 끊겨서 다른 사람이 방장이 됐다
+  'room:hostChanged': (payload: { players: PublicPlayer[] }) => void;
   // 방 천체: 클라이언트한테 받은 메시지 재송출 
   'chat:receive': (payload: { sender: string, message: string, timestamp: string }) => void;
 
@@ -84,7 +86,7 @@ export interface ClientToServerEvents {
   'room:getState': (ack: (res: SocketAck<{ room: PublicRoom }>) => void) => void;
   // 결과 조회: 방 상태가 ended일 때만 성공한다. 그 전에는 code RESULT_NOT_READY
   'result:get': (ack: (res: SocketAck<{ result: RoomResult }>) => void) => void;
-  // 다시 하기: 방을 대기실로 되돌리고 닉네임을 새로 배정한다
+  // 다시 하기: 방을 대기실로 되돌리고 닉네임을 새로 배정한다. 방장이 아니면 code NOT_HOST
   'room:rematch': (ack: (res: SocketAck<{ players: PublicPlayer[] }>) => void) => void;
   // 나가기
   'room:leave': (ack: (res: SocketAck) => void) => void;
