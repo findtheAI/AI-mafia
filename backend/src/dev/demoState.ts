@@ -1,7 +1,7 @@
-import { generateNickname } from './nicknames.js';
-import type { Room } from './roomStore.js';
+import { generateNickname } from '../game/nicknames.js';
+import type { Room } from '../game/types.js';
 
-// 방을 "결과가 나온 상태"로 만든다. 채팅/투표가 아직 없을 때 결과 화면을 확인하려고 쓴다. (devTools.ts에서 호출)
+// 방을 "결과가 나온 상태"로 만든다. 채팅/투표가 아직 없을 때 결과 화면을 확인하려고 쓴다. (devRouter.ts에서 호출)
 //
 // outcome 'humans': 사람들이 AI에게 투표 (3명 이상이면 한 명은 다른 사람에게 투표해서 표가 갈린다)
 // outcome 'ai':     사람들이 첫 번째 사람에게 투표 (첫 번째 사람은 AI에게 투표)

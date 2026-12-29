@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { MAX_AI_CALLS, buildTranscript, canSpeak, generateReply, parseReply, pickProvider, typingDelay } from './aiPlayer.js';
-import { createRoom } from '../rooms/roomStore.js';
+import { createRoom } from '../rooms/registry.js';
 
 test('PASS나 빈 답이면 말하지 않는다', () => {
   assert.equal(parseReply('PASS', '봇'), null);

@@ -1,7 +1,9 @@
-import { CHAT_TIME, VOTE_TIME, ClientToServerEvents, GAME_PHASES, ServerToClientEvents } from "@ai-mafia/shared";
-import { Server } from "socket.io";
-import { getRoom, Room, voteCandidates } from "../rooms/roomStore";
-import { announceStatus } from "../rooms/socket";
+import type { Server } from 'socket.io';
+import { CHAT_TIME, VOTE_TIME } from '@ai-mafia/shared';
+import type { ClientToServerEvents, ServerToClientEvents } from '@ai-mafia/shared';
+import { getRoom, voteCandidates } from '../rooms/registry.js';
+import { announceStatus } from '../socket/roomHandlers.js';
+import type { Room } from './types.js';
 
 const allTimers = new Map<string, ReturnType<typeof setTimeout>>();
 

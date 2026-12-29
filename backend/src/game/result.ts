@@ -1,6 +1,6 @@
 import type { ResultWinner, RoomResult, TallyEntry } from '@ai-mafia/shared';
-import { RoomError } from './roomStore.js';
-import type { Room } from './roomStore.js';
+import { RoomError } from '../errors.js';
+import type { Room } from './types.js';
 
 // 결과 계산: 방이 'ended'이고 AI가 정해져 있을 때만 호출할 수 있다.
 // (RESULT-02: 결과를 열기 전에는 서버가 AI 정보를 화면에 보내지 않는다)

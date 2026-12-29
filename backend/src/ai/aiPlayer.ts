@@ -4,7 +4,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import type { Server } from 'socket.io';
 import { MAX_CHAT_LENGTH } from '@ai-mafia/shared';
 import type { ClientToServerEvents, ServerToClientEvents } from '@ai-mafia/shared';
-import type { Room } from '../rooms/roomStore.js';
+import type { Room } from '../game/types.js';
 
 const PASS = 'PASS'; // AI가 이번에는 말하지 않겠다는 표시
 const MAX_HISTORY = 40; // 최근 메시지만 보낸다 (토큰 절약)

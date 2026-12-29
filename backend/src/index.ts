@@ -3,9 +3,9 @@ import express from 'express';
 import { Server } from 'socket.io';
 import type {ClientToServerEvents, ServerToClientEvents} from '@ai-mafia/shared';
 import { pickProvider } from './ai/aiPlayer.js';
-import { registerRoomSocket } from './rooms/socket.js';
-import type { RoomSocketData } from './rooms/socket.js';
-import { setupRooms } from './rooms/setup.js';
+import { setupRooms } from './http/setup.js';
+import { registerRoomSocket } from './socket/roomHandlers.js';
+import type { RoomSocketData } from './socket/types.js';
 
 // backend/.env를 읽는다 (없으면 기본값 사용). 실행 위치와 무관하게 이 파일 기준 경로로 찾는다.
 try {
