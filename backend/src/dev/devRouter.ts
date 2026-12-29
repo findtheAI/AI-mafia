@@ -1,9 +1,9 @@
 import express from 'express';
 import type { Router } from 'express';
+import { getRoom } from '../rooms/registry.js';
 import { finishRoomForDemo } from './demoState.js';
-import { getRoom } from './roomStore.js';
 
-// 개발 중에 결과 화면을 확인하기 위한 도구. backend/.env에 ENABLE_DEV_TOOLS=1이 있을 때만 켜진다. (setup.ts)
+// 개발 중에 결과 화면을 확인하기 위한 도구. backend/.env에 ENABLE_DEV_TOOLS=1이 있을 때만 켜진다. (http/setup.ts)
 // 배포 환경에서는 켜지 않는다.
 export function createDevRouter(): Router {
   const router = express.Router();
