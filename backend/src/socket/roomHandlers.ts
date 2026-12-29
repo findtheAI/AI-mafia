@@ -1,46 +1,25 @@
-import type { Server } from 'socket.io';
-import type {
-  ClientToServerEvents,
-  ServerToClientEvents,
-  SocketAck,
-} from '@ai-mafia/shared';
-import { generateNickname } from './nicknames.js';
-import { computeResult } from './roomResult.js';
+import { MAX_CHAT_LENGTH } from '@ai-mafia/shared';
+import type { SocketAck } from '@ai-mafia/shared';
+import { onHumanChat, scheduleOpening } from '../ai/aiPlayer.js';
+import { RoomError } from '../errors.js';
+import { generateNickname } from '../game/nicknames.js';
+import { computeResult } from '../game/result.js';
+import { startGameLogic, submitVote } from '../game/rules.js';
+import type { Player, Room } from '../game/types.js';
 import {
-  RoomError,
   getRoom,
   leaveRoom,
   markConnected,
   markDisconnected,
   rematchRoom,
   removeStalePlayers,
-  resolveMember,
   toPublicRoom,
-  updateTheme
-} from './roomStore.js';
-import type { Player, Room } from './roomStore.js';
-import { startGameLogic, submitVote } from '../game/gameLogic.js';
-import { onHumanChat, scheduleOpening } from '../ai/aiPlayer.js';
-import { CHAT_TIME, GAME_PHASES, GamePhase, MAX_CHAT_LENGTH } from '@ai-mafia/shared';
-// 소켓 하나(= 연결 하나)에 붙여두는 정보: 이 연결이 어느 방의 누구인지
-export interface RoomSocketData {
-  roomCode?: string;
-  playerId?: number;
-}
-
-// index.ts에서 만드는 Socket.IO 서버의 타입. (기존 이벤트 + 방 이벤트)
-export type AppServer = Server<
-  ClientToServerEvents,
-  ServerToClientEvents,
-  Record<string, never>,
-  RoomSocketData
->;
+  updateTheme,
+} from '../rooms/registry.js';
+import { registerRoomAuth } from './auth.js';
+import type { AppServer } from './types.js';
 
 const SWEEP_INTERVAL_MS = 5 * 1000;
-
-function first(value: unknown): unknown {
-  return Array.isArray(value) ? value[0] : value;
-}
 
 function failure(error: unknown): { success: false; error: string; code: string } {
   if (error instanceof RoomError) {
@@ -85,25 +64,8 @@ export function sweepStalePlayers(io: AppServer): void {
 }
 
 export function registerRoomSocket(io: AppServer): void {
-  // 1) 연결 검사: ?roomCode=...&token=... 가 이 방의 참가자인지 확인한다.
-  //    실패하면 클라이언트는 connect_error를 받고, error.message가 에러 코드(ROOM_NOT_FOUND 등)다.
-  //    roomCode 없이 연결하는 소켓(연결 상태 확인용 ping 등)은 방과 무관하므로 그대로 통과시킨다.
-  io.use((socket, next) => {
-    try {
-      const query = socket.handshake.query;
-      if (first(query.roomCode) === undefined) {
-        next();
-        return;
-      }
-      const { room, player } = resolveMember(first(query.roomCode), first(query.token));
-      socket.data.roomCode = room.code;
-      socket.data.playerId = player.id;
-      next();
-    } catch (error) {
-      next(new Error(error instanceof RoomError ? error.code : 'INTERNAL'));
-    }
-  });
-  
+  // 1) 연결 검사 (auth.ts)
+  registerRoomAuth(io);
 
   io.on('connection', (socket) => {
     const { roomCode, playerId } = socket.data;

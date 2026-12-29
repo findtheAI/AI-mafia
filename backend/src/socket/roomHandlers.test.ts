@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
-import { announceStatus, registerRoomSocket, sweepStalePlayers } from './socket.js';
-import type { AppServer } from './socket.js';
-import * as store from './roomStore.js';
+import { announceStatus, registerRoomSocket, sweepStalePlayers } from './roomHandlers.js';
+import type { AppServer } from './types.js';
+import type { Player } from '../game/types.js';
+import * as store from '../rooms/registry.js';
 
 // Socket.IO를 흉내 내는 가짜 서버/소켓. 실제 네트워크 없이 "이벤트가 어떻게 오가는지"만 확인한다.
 type Listener = (...args: any[]) => void;
@@ -72,7 +73,7 @@ function setup(playerCount: number) {
   return { room, host, others };
 }
 
-const asQuery = (code: string, p: store.Player) => ({ roomCode: code, token: p.token });
+const asQuery = (code: string, p: Player) => ({ roomCode: code, token: p.token });
 
 test('연결하면 방에 들어가고, 방 전체에 playerJoined가 간다', () => {
   const { room, host } = setup(1);
