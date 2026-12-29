@@ -1,4 +1,4 @@
-// AI 플레이어: 채팅 기록을 보고 사람인 척 다음 메시지를 LLM(Claude)으로 만든다.
+// AI 플레이어: 채팅 기록을 보고 사람인 척 다음 메시지를 LLM(Claude, GPT, Gemini 중 하나)으로 만든다.
 import { setTimeout as sleep } from 'node:timers/promises';
 import Anthropic from '@anthropic-ai/sdk';
 import type { Server } from 'socket.io';
@@ -9,6 +9,27 @@ import type { Room } from '../rooms/roomStore.js';
 const PASS = 'PASS'; // AI가 이번에는 말하지 않겠다는 표시
 const MAX_HISTORY = 40; // 최근 메시지만 보낸다 (토큰 절약)
 export const MAX_AI_CALLS = 30; // 한 판에 LLM을 부를 수 있는 최대 횟수 (비용 제한)
+
+const TIMEOUT_MS = 10_000; // 늦은 답은 어차피 못 쓴다
+const MAX_TOKENS = 2000; // thinking 토큰 포함. 채팅 한 줄이라 넉넉하다.
+
+// 쓸 수 있는 AI. baseUrl이 있으면 OpenAI 형식으로 부른다 (Gemini도 이 형식을 받아준다).
+const PROVIDERS = [
+  { keyName: 'ANTHROPIC_API_KEY', prefix: 'claude', model: 'claude-haiku-5-5', baseUrl: null },
+  { keyName: 'OPENAI_API_KEY', prefix: 'gpt', model: 'gpt-6-luna', baseUrl: 'https://api.openai.com/v1' },
+  {
+    keyName: 'GEMINI_API_KEY',
+    prefix: 'gemini',
+    model: 'gemini-3.5-flash-lite',
+    baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai',
+  },
+];
+
+// 키가 있는 첫 번째 AI를 고른다. AI_MODEL을 적었으면 그 모델의 회사 키만 쓴다. 없으면 null.
+export function pickProvider(env: NodeJS.ProcessEnv = process.env) {
+  const provider = PROVIDERS.find((p) => env[p.keyName] && (!env.AI_MODEL || env.AI_MODEL.startsWith(p.prefix)));
+  return provider ? { ...provider, model: env.AI_MODEL || provider.model } : null;
+}
 
 // index.ts가 .env를 읽은 뒤에 만들어야 키가 잡히므로, 처음 쓸 때 만든다.
 let client: Anthropic | null = null;
@@ -72,12 +93,39 @@ export function typingDelay(length: number, random = Math.random()): number {
   return Math.min(8000, (1000 + length * 150) * (0.7 + random * 0.6));
 }
 
-async function generateReply(room: Room): Promise<string | null> {
-  // 늦은 답은 어차피 못 쓰고, 재시도도 호출 수에 들어가므로 끈다.
-  client ??= new Anthropic({ timeout: 10_000, maxRetries: 0 });
+// OpenAI 형식(GPT, Gemini)으로 부른다.
+async function askOpenAiStyle(baseUrl: string, key: string, model: string, room: Room): Promise<string> {
+  const response = await fetch(`${baseUrl}/chat/completions`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
+    body: JSON.stringify({
+      model,
+      max_completion_tokens: MAX_TOKENS,
+      reasoning_effort: 'low',
+      messages: [
+        { role: 'system', content: buildSystemPrompt(room) },
+        { role: 'user', content: buildTranscript(room) },
+      ],
+    }),
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+  });
+  if (!response.ok) throw new Error(`${model} ${response.status}: ${(await response.text()).slice(0, 300)}`);
+  const data = (await response.json()) as { choices?: { message?: { content?: string | null } }[] };
+  return data.choices?.[0]?.message?.content ?? ''; // 거절하면 content가 비어 있다
+}
+
+export async function generateReply(room: Room): Promise<string | null> {
+  const provider = pickProvider();
+  if (!provider) return null;
+  if (provider.baseUrl) {
+    const text = await askOpenAiStyle(provider.baseUrl, process.env[provider.keyName]!, provider.model, room);
+    return parseReply(text, room.ai!.nickname);
+  }
+  // 재시도도 호출 수에 들어가므로 끈다.
+  client ??= new Anthropic({ timeout: TIMEOUT_MS, maxRetries: 0 });
   const response = await client.messages.create({
-    model: process.env.AI_MODEL ?? 'claude-haiku-5-5',
-    max_tokens: 2000, // thinking 토큰 포함. 채팅 한 줄이라 넉넉하다.
+    model: provider.model,
+    max_tokens: MAX_TOKENS,
     output_config: { effort: 'low' },
     system: buildSystemPrompt(room),
     messages: [{ role: 'user', content: buildTranscript(room) }],
@@ -107,7 +155,7 @@ export async function onHumanChat(
   room: Room,
 ): Promise<void> {
   const ai = room.ai;
-  if (!ai || !process.env.ANTHROPIC_API_KEY || !canSpeak(room) || busyRooms.has(room.code)) return;
+  if (!ai || !pickProvider() || !canSpeak(room) || busyRooms.has(room.code)) return;
   busyRooms.add(room.code);
   room.aiCalls += 1; // 실패한 호출도 센다
   try {
