@@ -1,10 +1,10 @@
 import express from 'express';
 import type { Express } from 'express';
+import { createDevRouter } from '../dev/devRouter.js';
+import { cleanupExpiredRooms } from '../rooms/registry.js';
 import { createCorsMiddleware } from './cors.js';
-import { createDevRouter } from './devTools.js';
 import { roomErrorHandler } from './errorHandler.js';
 import { createRoomRouter } from './roomRoutes.js';
-import { cleanupExpiredRooms } from './roomStore.js';
 
 const CLEANUP_INTERVAL_MS = 5 * 60 * 1000;
 

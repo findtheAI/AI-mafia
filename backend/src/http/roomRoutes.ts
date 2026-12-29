@@ -1,6 +1,7 @@
 import express from 'express';
 import type { Router } from 'express';
-import { RoomError, createRoom, joinRoom, toPublicRoom, updateTheme } from './roomStore.js';
+import { RoomError } from '../errors.js';
+import { createRoom, joinRoom, toPublicRoom } from '../rooms/registry.js';
 
 export const MAX_CREATES_PER_MINUTE = 10; // 같은 IP에서 1분에 만들 수 있는 방 수
 
@@ -9,7 +10,7 @@ interface JoinBody {
 }
 
 // REST는 방 만들기/입장 두 가지만 쓴다. (API 명세서: /api/room/create, /api/room/join)
-// 이 응답을 받은 프론트가 같은 방 코드로 소켓에 연결하면(socket.ts), 그때부터 방 안의 소식은 소켓으로 주고받는다.
+// 이 응답을 받은 프론트가 같은 방 코드로 소켓에 연결하면(socket/roomHandlers.ts), 그때부터 방 안의 소식은 소켓으로 주고받는다.
 // 응답의 roomCode(join), playerId, token은 명세서에 없는 추가 필드다.
 // token은 소켓 연결 때 본인 확인에 쓰는 비밀 값이고, playerId는 화면에서 players 중 "나"를 찾는 데 쓴다.
 export function createRoomRouter(): Router {

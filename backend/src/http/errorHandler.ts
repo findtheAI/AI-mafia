@@ -1,5 +1,5 @@
 import type { ErrorRequestHandler } from 'express';
-import { RoomError } from './roomStore.js';
+import { RoomError } from '../errors.js';
 
 // 방 API의 에러 응답 형식을 API 명세서(OpenAPI)에 맞춘다: { success: false, error: "메시지" }
 // code는 명세서에 없는 추가 필드다. 프론트가 에러 종류를 구분해서 한국어 안내를 띄울 때 쓴다.

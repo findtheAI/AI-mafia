@@ -3,7 +3,7 @@ import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { after, before, beforeEach, test } from 'node:test';
 import express from 'express';
-import * as store from './roomStore.js';
+import * as store from '../rooms/registry.js';
 import { MAX_CREATES_PER_MINUTE } from './roomRoutes.js';
 import { setupRooms } from './setup.js';
 
