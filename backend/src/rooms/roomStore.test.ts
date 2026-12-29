@@ -78,7 +78,11 @@ test('다시 하기: 결과가 나온 방은 대기실로 돌아가고 닉네임
   room.ai = { nickname: '테스트 AI' };
   room.votes = { [host.nickname]: '테스트 AI' };
 
-  const { room: after, player } = store.rematchRoom(room.code, others[0]?.id);
+  // 방장이 아니면 거절하고, 방은 결과 상태 그대로다
+  assert.throws(() => store.rematchRoom(room.code, others[0]?.id), { status: 403, code: 'NOT_HOST' });
+  assert.equal(room.status, 'ended');
+
+  const { room: after, player } = store.rematchRoom(room.code, host.id);
 
   assert.equal(after.status, 'waiting');
   assert.equal(after.ai, null);
@@ -86,10 +90,27 @@ test('다시 하기: 결과가 나온 방은 대기실로 돌아가고 닉네임
   assert.equal(after.players.length, 4);
   assert.equal(after.players.find((p) => p.isHost)?.id, host.id); // 방장은 그대로
   assert.equal(new Set(after.players.map((p) => p.nickname)).size, 4);
-  assert.equal(player.id, others[0]?.id);
+  assert.equal(player.id, host.id);
 });
 
-test('다시 하기: 이미 대기실이면 아무것도 바꾸지 않는다 (누가 먼저 눌러도 같은 결과)', () => {
+test('결과 화면: 오래 끊긴 방장 대신 연결된 사람이 방장이 되고, 사람은 빠지지 않는다', () => {
+  const { room, host, others } = makeRoom(3);
+  const next = others[1]!; // others[0]은 연결이 끊긴 상태라 건너뛴다
+  store.markConnected(room.code, next.id);
+  const later = Date.now() + store.STALE_PLAYER_MS + 1000;
+  room.status = 'playing';
+  assert.equal(store.replaceStaleHosts(later).length, 0); // 게임 중에는 그대로
+
+  room.status = 'ended';
+  assert.equal(store.replaceStaleHosts(Date.now()).length, 0); // 새로고침 정도는 기다려준다
+  assert.deepEqual(store.replaceStaleHosts(later), [room]);
+  assert.deepEqual(room.players.filter((p) => p.isHost), [next]);
+  assert.equal(room.players.length, 3);
+  assert.throws(() => store.rematchRoom(room.code, host.id), { code: 'NOT_HOST' });
+  assert.equal(store.rematchRoom(room.code, next.id).reset, true);
+});
+
+test('다시 하기: 이미 대기실이면 아무것도 바꾸지 않는다', () => {
   const { room, host, others } = makeRoom(3);
   room.status = 'ended';
   room.ai = { nickname: 'AI' };

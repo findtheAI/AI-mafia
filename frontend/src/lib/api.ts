@@ -72,6 +72,8 @@ export function describeCode(code: string): string {
       return '아직 결과가 공개되지 않았어요.';
     case 'ROOM_NOT_ENDED':
       return '아직 게임이 끝나지 않았어요.';
+    case 'NOT_HOST':
+      return '방장만 다시 시작할 수 있어요.';
     case 'NOT_A_MEMBER':
       return '이 방의 참가자가 아니에요.';
     default:
