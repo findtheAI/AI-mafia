@@ -20,7 +20,7 @@ import {
 } from './roomStore.js';
 import type { Player, Room } from './roomStore.js';
 import { startGameLogic, submitVote } from '../game/gameLogic.js';
-import { onHumanChat } from '../ai/aiPlayer.js';
+import { onHumanChat, scheduleOpening } from '../ai/aiPlayer.js';
 import { CHAT_TIME, GAME_PHASES, GamePhase, MAX_CHAT_LENGTH } from '@ai-mafia/shared';
 // 소켓 하나(= 연결 하나)에 붙여두는 정보: 이 연결이 어느 방의 누구인지
 export interface RoomSocketData {
@@ -148,6 +148,7 @@ export function registerRoomSocket(io: AppServer): void {
         room.ai = { nickname: generateNickname(new Set(room.players.map((p) => p.nickname))) }; // AI 합류
         announceStatus(io, room);
         startGameLogic(io, room)
+        scheduleOpening(io, room);
       } catch (error) {
         console.error('[game:start] failed:', error);
       }

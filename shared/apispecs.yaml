@@ -48,6 +48,19 @@ paths:
                     type: boolean
                   error:
                     type: string
+        "429":
+          description: 같은 IP에서 1분에 10개 넘게 생성 (code는 TOO_MANY_REQUESTS)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: false
+                  error:
+                    type: string
+                    example: Too many rooms created. Try again later.
   /api/room/join:
     post:
       summary: 방 참가

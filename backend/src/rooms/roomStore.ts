@@ -32,6 +32,7 @@ export interface Room {
   ai: AiPlayer | null;
   votes: Record<string, string>; // 투표한 닉네임 -> 투표 받은 닉네임
   chat: { sender: string; message: string }[]; // 이번 판 채팅 기록 (AI가 읽는다)
+  aiCalls: number; // 이번 판에 LLM을 부른 횟수 (비용 제한)
   createdAt: number;
   lastActiveAt: number;
   theme: string;
@@ -151,6 +152,7 @@ export function createRoom(): { room: Room; player: Player } {
     ai: null,
     votes: {},
     chat: [],
+    aiCalls: 0,
     createdAt: now,
     lastActiveAt: now,
     theme: getTheme(),
@@ -203,6 +205,7 @@ export function rematchRoom(
     room.ai = null;
     room.votes = {};
     room.chat = [];
+    room.aiCalls = 0;
     room.gameState = newGameState(); // 지난 게임의 단계와 투표가 남으면 다음 게임 투표가 막힌다
     const taken = new Set<string>();
     for (const p of room.players) {
