@@ -42,7 +42,15 @@ AI-mafia/
 ├── frontend/              # Next.js (App Router) (env: frontend/.env.local)
 │   └── src/app/
 ├── backend/               # Express + Socket.IO (env: backend/.env)
-│   └── src/index.ts
+│   └── src/
+│       ├── index.ts       # 서버 생성, 핸들러 등록
+│       ├── errors.ts      # REST·소켓 공통 에러
+│       ├── http/          # REST API, 미들웨어
+│       ├── socket/        # 소켓 연결 검사, 이벤트 핸들러
+│       ├── game/          # 게임 규칙, 결과 계산, 닉네임, 주제 목록(themes.txt)
+│       ├── ai/            # AI 참가자 (LLM 호출)
+│       ├── rooms/         # 방 저장소 (메모리)
+│       └── dev/           # 개발용 도구 (ENABLE_DEV_TOOLS=1)
 ├── shared/                # 공통 타입·상수 (빌드 없이 TS 소스로 사용)
 │   └── src/
 │       ├── game.ts        # 역할, 게임 단계
