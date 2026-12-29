@@ -2,9 +2,9 @@ import assert from 'node:assert/strict';
 import { afterEach, beforeEach, mock, test } from 'node:test';
 import type { Server } from 'socket.io';
 import { CHAT_TIME, VOTE_TIME } from '@ai-mafia/shared';
-import { startGameLogic, submitVote } from './gameLogic.js';
-import * as store from '../rooms/roomStore.js';
-import { computeResult } from '../rooms/roomResult.js';
+import { startGameLogic, submitVote } from './rules.js';
+import * as store from '../rooms/registry.js';
+import { computeResult } from './result.js';
 
 // 방 전체 알림만 기록하는 가짜 Socket.IO 서버
 const sent: { event: string; payload: any }[] = [];

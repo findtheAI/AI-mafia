@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
-import { computeResult } from './roomResult.js';
-import * as store from './roomStore.js';
+import { computeResult } from './result.js';
+import * as store from '../rooms/registry.js';
 
 beforeEach(() => store.resetRoomsForTest());
 
